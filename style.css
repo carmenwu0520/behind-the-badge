@@ -390,6 +390,132 @@ figcaption {
   color: var(--series-1);
 }
 
+/* ---------- compare across groups ---------- */
+.compare {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--border);
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+
+  select {
+    font: inherit;
+    color: var(--text-primary);
+    padding: 0.3rem 0.4rem;
+    margin-left: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: white;
+  }
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  background: white;
+
+  button {
+    font: inherit;
+    font-size: 0.82rem;
+    padding: 0.3rem 0.75rem;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid var(--border);
+    }
+
+    &.is-active {
+      background: var(--series-1);
+      color: white;
+    }
+  }
+}
+
+.compare-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+#compare-chart svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-size: 13px;
+}
+
+.compare-bars {
+  .row {
+    cursor: pointer;
+    outline: none;
+  }
+
+  rect {
+    fill: var(--series-1);
+    transition: opacity 300ms, fill 200ms;
+  }
+
+  .row:hover rect,
+  .row:focus-visible rect {
+    fill: #1d5fae;
+  }
+
+  .row:focus-visible .row-label {
+    text-decoration: underline;
+  }
+
+  .is-dimmed rect {
+    opacity: 0.45;
+  }
+
+  .is-selected .row-label {
+    font-weight: 700;
+  }
+
+  .is-small rect {
+    opacity: 0.25;
+  }
+
+  .row-label,
+  .value {
+    fill: var(--text-primary);
+  }
+
+  .n {
+    fill: var(--text-muted);
+    font-size: 11px;
+  }
+}
+
+.compare-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+}
+
 /* ---------- takeaways ---------- */
 .takeaways {
   margin-top: 3rem;

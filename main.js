@@ -49,6 +49,7 @@ const shareFor = (key, value) => summarize(data.filter((d) => d[key] === value))
 // Notes use live numbers (s = substantiated, e = exonerated, u = unsubstantiated shares).
 const PRESETS = {
   all: {
+    compare: 'type',
     filters: {},
     note: ({ s, e, u }) =>
       `Across every allegation, only <strong>${pct(s)}</strong> were substantiated. The most common result,
@@ -56,6 +57,7 @@ const PRESETS = {
        how much these numbers move.`,
   },
   force: {
+    compare: 'type',
     filters: { type: 'Force' },
     note: ({ s, e }) =>
       `Only <strong>${pct(s)}</strong> of force allegations were substantiated, about half the overall rate.
@@ -63,6 +65,7 @@ const PRESETS = {
        the force happened and ruled it was allowed.`,
   },
   authority: {
+    compare: 'type',
     filters: { type: 'Abuse of Authority' },
     note: ({ s }) =>
       `Abuse-of-authority allegations (like unlawful stops or searches) are the most likely to be upheld:
@@ -70,6 +73,7 @@ const PRESETS = {
        Same board, same officers, very different odds.`,
   },
   warrant: {
+    compare: 'contact',
     filters: { contact: 'Executing a warrant' },
     note: ({ s, e }) =>
       `When police were executing a warrant, only <strong>${pct(s)}</strong> of allegations were substantiated
@@ -77,6 +81,7 @@ const PRESETS = {
        which may be why more of their actions were judged proper.`,
   },
   lieutenant: {
+    compare: 'o_rank',
     filters: { o_rank: 'Lieutenant' },
     note: ({ s }) =>
       `Allegations against lieutenants were substantiated <strong>${pct(s)}</strong> of the time, compared with
@@ -84,6 +89,7 @@ const PRESETS = {
        <em>Officer rank</em> dropdown: the rate drops step by step from police officer to lieutenant.`,
   },
   black: {
+    compare: 'c_eth',
     filters: { c_eth: 'Black' },
     note: ({ s }) =>
       `With a Black complainant, <strong>${pct(s)}</strong> of allegations were substantiated. Now click
@@ -91,6 +97,7 @@ const PRESETS = {
        complainant ethnicity the rate stays within a few points.`,
   },
   white: {
+    compare: 'c_eth',
     filters: { c_eth: 'White' },
     note: ({ s }) =>
       `With a White complainant, <strong>${pct(s)}</strong> of allegations were substantiated, versus
@@ -158,6 +165,8 @@ function applyPreset(name, scroll = false) {
     return selection[this.name];
   });
   activePreset = name;
+  compareKey = preset.compare;
+  d3.select('#compare-dim').property('value', compareKey);
   update();
   if (scroll) document.getElementById('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -240,6 +249,179 @@ function showTooltip(event, d, n) {
     .style('top', `${event.clientY + 14}px`);
 }
 
+// ---------- "compare across groups" chart ----------
+// Shows one outcome's rate for every value of one field, using all the other filters.
+// This makes patterns visible at once (e.g. rank) instead of clicking through a dropdown.
+const RANK_ORDER = ['Police Officer', 'Sergeant', 'Detective', 'Lieutenant', 'Captain or above'];
+let compareKey = 'type';
+let compareOutcome = 'S';
+
+d3.select('#compare-dim')
+  .on('change', (event) => {
+    compareKey = event.target.value;
+    updateCompare();
+  })
+  .selectAll('option')
+  .data(FILTERS)
+  .join('option')
+  .attr('value', (d) => d.key)
+  .text((d) => d.label.toLowerCase());
+
+d3.select('#compare-outcome')
+  .selectAll('button')
+  .data(OUTCOMES)
+  .join('button')
+  .attr('type', 'button')
+  .text((d) => d.label)
+  .on('click', (event, d) => {
+    compareOutcome = d.key;
+    updateCompare();
+  });
+
+const cWidth = 640;
+const cRowH = 32;
+const cMargin = { top: 24, right: 120, bottom: 24, left: 210 };
+
+const cSvg = d3
+  .select('#compare-chart')
+  .append('svg')
+  .attr('role', 'img')
+  .attr('aria-label', 'Bar chart comparing outcome rates across groups');
+const cGrid = cSvg.append('g').attr('class', 'grid');
+const cBars = cSvg.append('g').attr('class', 'compare-bars');
+const cRef = cSvg.append('g').attr('class', 'baseline');
+
+function updateCompare() {
+  const outcome = OUTCOMES.find((o) => o.key === compareOutcome);
+  d3.select('#compare-outcome')
+    .selectAll('button')
+    .classed('is-active', (d) => d.key === compareOutcome)
+    .attr('aria-pressed', (d) => d.key === compareOutcome);
+
+  // apply every filter except the one being compared
+  const rows = data.filter((d) =>
+    FILTERS.every((f) => f.key === compareKey || selection[f.key] === 'Any' || d[f.key] === selection[f.key]),
+  );
+  let groups = d3
+    .rollups(
+      rows,
+      (v) => ({ n: v.length, share: v.filter((d) => d.outcome === compareOutcome).length / v.length }),
+      (d) => d[compareKey],
+    )
+    .map(([value, s]) => ({ value, ...s }));
+  groups =
+    compareKey === 'o_rank'
+      ? groups.sort((a, b) => RANK_ORDER.indexOf(a.value) - RANK_ORDER.indexOf(b.value))
+      : groups.sort((a, b) => d3.descending(a.n, b.n));
+
+  const base = overall.get(compareOutcome);
+  const height = cMargin.top + cMargin.bottom + cRowH * groups.length;
+  cSvg.attr('viewBox', `0 0 ${cWidth} ${height}`);
+
+  const xMax = Math.min(1, Math.max(0.5, d3.max(groups, (d) => d.share) ?? 0) * 1.1);
+  const cx = d3.scaleLinear().domain([0, xMax]).range([cMargin.left, cWidth - cMargin.right]).nice();
+  const cy = d3
+    .scaleBand()
+    .domain(groups.map((d) => d.value))
+    .range([cMargin.top, height - cMargin.bottom])
+    .padding(0.3);
+
+  const t = cSvg.transition().duration(500).ease(d3.easeCubicInOut);
+
+  cGrid
+    .attr('transform', `translate(0, ${height - cMargin.bottom})`)
+    .transition(t)
+    .call(d3.axisBottom(cx).ticks(5).tickFormat(pct).tickSize(-(height - cMargin.top - cMargin.bottom)))
+    .call((g) => g.select('.domain').remove());
+
+  const selected = selection[compareKey];
+
+  cBars
+    .selectAll('g.row')
+    .data(groups, (d) => d.value)
+    .join(
+      (enter) => {
+        const g = enter.append('g').attr('class', 'row').attr('tabindex', 0).attr('role', 'button');
+        g.attr('transform', (d) => `translate(0, ${cy(d.value)})`);
+        g.append('text').attr('class', 'row-label').attr('x', cMargin.left - 10).attr('text-anchor', 'end').attr('dy', '0.35em');
+        g.append('rect').attr('x', cMargin.left).attr('rx', 3).attr('width', 0);
+        const v = g.append('text').attr('class', 'row-value').attr('dy', '0.35em');
+        v.append('tspan').attr('class', 'value');
+        v.append('tspan').attr('class', 'n').attr('dx', 6);
+        return g;
+      },
+      (update) => update,
+      (exit) => exit.remove(),
+    )
+    .classed('is-selected', (d) => d.value === selected)
+    .classed('is-dimmed', (d) => selected !== 'Any' && d.value !== selected)
+    .classed('is-small', (d) => d.n < MIN_N)
+    .attr('aria-label', (d) => `${d.value}: ${pct(d.share)} ${outcome.label.toLowerCase()}, ${num(d.n)} allegations`)
+    .on('click', (event, d) => pickGroup(d.value))
+    .on('keydown', (event, d) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        pickGroup(d.value);
+      }
+    })
+    .call((g) => g.select('.row-label').attr('y', cy.bandwidth() / 2).text((d) => d.value))
+    .call((g) => g.select('rect').attr('height', cy.bandwidth()))
+    .call((g) => g.select('.row-value').attr('y', cy.bandwidth() / 2))
+    .call((g) => g.select('.value').text((d) => pct(d.share)))
+    .call((g) => g.select('.n').text((d) => `n = ${num(d.n)}`))
+    .transition(t)
+    .attr('transform', (d) => `translate(0, ${cy(d.value)})`)
+    .call((g) => g.select('rect').attr('width', (d) => Math.max(0, cx(d.share) - cMargin.left)))
+    .call((g) => g.select('.row-value').attr('x', (d) => Math.max(cx(d.share), cx(base)) + 8));
+
+  // reference line: this outcome's rate across all allegations
+  cRef
+    .selectAll('line')
+    .data([base])
+    .join('line')
+    .attr('y1', cMargin.top - 6)
+    .attr('y2', height - cMargin.bottom)
+    .transition(t)
+    .attr('x1', (d) => cx(d))
+    .attr('x2', (d) => cx(d));
+  cRef
+    .selectAll('text')
+    .data([base])
+    .join('text')
+    .attr('class', 'tick-note')
+    .attr('y', cMargin.top - 10)
+    .attr('text-anchor', 'middle')
+    .text((d) => `all allegations: ${pct(d)}`)
+    .transition(t)
+    .attr('x', (d) => cx(d));
+
+  // automatic annotation: highest vs lowest (only groups with enough cases)
+  const label = FILTERS.find((f) => f.key === compareKey).label.toLowerCase();
+  const solid = groups.filter((d) => d.n >= MIN_N);
+  let note = '';
+  if (solid.length >= 2) {
+    const hi = d3.greatest(solid, (d) => d.share);
+    const lo = d3.least(solid, (d) => d.share);
+    const spread = pts(hi.share, lo.share);
+    note = `By ${label}, the ${outcome.label.toLowerCase()} rate ranges from <strong>${pct(lo.share)}</strong>
+      (${lo.value}) to <strong>${pct(hi.share)}</strong> (${hi.value}), a <strong>${spread}-point</strong> spread.`;
+    if (spread <= 6) note += ' That is a small gap: this factor barely changes the outcome.';
+    else if (spread >= 15) note += ' That is a big gap: this factor matters a lot.';
+  } else {
+    note = 'Too few matching cases to compare groups here. Try loosening the filters above.';
+  }
+  if (groups.some((d) => d.n < MIN_N)) note += ' Faded bars have fewer than 30 cases.';
+  d3.select('#compare-note').html(note);
+}
+
+// clicking a bar adds that group to the complaint (click again to remove it)
+function pickGroup(value) {
+  selection[compareKey] = selection[compareKey] === value ? 'Any' : value;
+  form.select(`select[name="${compareKey}"]`).property('value', selection[compareKey]);
+  activePreset = null;
+  update();
+}
+
 // ---------- update everything when the selection changes ----------
 function update() {
   const rows = data.filter((d) => FILTERS.every((f) => selection[f.key] === 'Any' || d[f.key] === selection[f.key]));
@@ -304,6 +486,8 @@ function update() {
     )
     .transition(t)
     .attr('x', (d) => Math.max(x(d.share), x(overall.get(d.key))) + 8);
+
+  updateCompare();
 }
 
 applyPreset('all');
