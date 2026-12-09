@@ -19,6 +19,8 @@ const OUTCOMES = [
 
 const MIN_N = 30; // below this, results are flagged as unreliable
 const pct = d3.format('.0%');
+const num = d3.format(',');
+const pts = (a, b) => Math.round(a * 100) - Math.round(b * 100); // difference in percentage points
 
 // ---------- load data ----------
 const data = await d3.csv('allegations.csv', (row) => ({
@@ -40,6 +42,80 @@ function summarize(rows) {
 }
 
 const overall = new Map(summarize(data).map((d) => [d.key, d.share]));
+const shareFor = (key, value) => summarize(data.filter((d) => d[key] === value))[0].share;
+
+// ---------- example complaints ----------
+// Each preset sets some filters and has its own "what to notice" note.
+// Notes use live numbers (s = substantiated, e = exonerated, u = unsubstantiated shares).
+const PRESETS = {
+  all: {
+    filters: {},
+    note: ({ s, e, u }) =>
+      `Across every allegation, only <strong>${pct(s)}</strong> were substantiated. The most common result,
+       <strong>${pct(u)}</strong>, is <em>unsubstantiated</em>: no ruling either way. Try an example above to see
+       how much these numbers move.`,
+  },
+  force: {
+    filters: { type: 'Force' },
+    note: ({ s, e }) =>
+      `Only <strong>${pct(s)}</strong> of force allegations were substantiated, about half the overall rate.
+       But look at <em>Exonerated</em>: <strong>${pct(e)}</strong>, far past the black tick. The board often agreed
+       the force happened and ruled it was allowed.`,
+  },
+  authority: {
+    filters: { type: 'Abuse of Authority' },
+    note: ({ s }) =>
+      `Abuse-of-authority allegations (like unlawful stops or searches) are the most likely to be upheld:
+       <strong>${pct(s)}</strong> substantiated, compared with ${pct(shareFor('type', 'Force'))} for use of force.
+       Same board, same officers, very different odds.`,
+  },
+  warrant: {
+    filters: { contact: 'Executing a warrant' },
+    note: ({ s, e }) =>
+      `When police were executing a warrant, only <strong>${pct(s)}</strong> of allegations were substantiated
+       and <strong>${pct(e)}</strong> were exonerated. Officers acting on a warrant have more legal authority,
+       which may be why more of their actions were judged proper.`,
+  },
+  lieutenant: {
+    filters: { o_rank: 'Lieutenant' },
+    note: ({ s }) =>
+      `Allegations against lieutenants were substantiated <strong>${pct(s)}</strong> of the time, compared with
+       ${pct(shareFor('o_rank', 'Police Officer'))} for police officers. Try the other ranks in the
+       <em>Officer rank</em> dropdown: the rate drops step by step from police officer to lieutenant.`,
+  },
+  black: {
+    filters: { c_eth: 'Black' },
+    note: ({ s }) =>
+      `With a Black complainant, <strong>${pct(s)}</strong> of allegations were substantiated. Now click
+       <em>White complainant</em>: the bars barely move (${pct(shareFor('c_eth', 'White'))}). Across every
+       complainant ethnicity the rate stays within a few points.`,
+  },
+  white: {
+    filters: { c_eth: 'White' },
+    note: ({ s }) =>
+      `With a White complainant, <strong>${pct(s)}</strong> of allegations were substantiated, versus
+       ${pct(shareFor('c_eth', 'Black'))} for Black complainants. Compared with the gap between force and
+       abuse of authority, who files the complaint changes very little.`,
+  },
+};
+
+let activePreset = 'all';
+
+// note for a custom combination of filters (no preset)
+function customNote(summary, n) {
+  if (!n) return 'No past allegations match this exact combination. Try setting one of the filters back to <em>Any</em>.';
+  const [s, e, u] = summary.map((d) => d.share);
+  const diff = pts(s, overall.get('S'));
+  const compare =
+    Math.abs(diff) < 2
+      ? `about the same as the ${pct(overall.get('S'))} for all allegations`
+      : `<strong>${Math.abs(diff)} points ${diff > 0 ? 'higher' : 'lower'}</strong> than the ${pct(overall.get('S'))} for all allegations`;
+  const top = summary.reduce((a, b) => (b.share > a.share ? b : a));
+  let text = `For complaints like yours, <strong>${pct(s)}</strong> were substantiated, ${compare}.
+    The most common outcome was <em>${top.label.toLowerCase()}</em> (${pct(top.share)}).`;
+  if (n < MIN_N) text += ` With only ${n} matching cases, this could easily be chance.`;
+  return text;
+}
 
 // ---------- build the dropdowns ----------
 const form = d3.select('#filters');
@@ -58,6 +134,7 @@ for (const f of FILTERS) {
     .attr('name', f.key)
     .on('change', (event) => {
       selection[f.key] = event.target.value;
+      activePreset = null; // the reader is now building their own complaint
       update();
     })
     .selectAll('option')
@@ -72,16 +149,29 @@ form
   .attr('type', 'button')
   .attr('class', 'reset')
   .text('Reset')
-  .on('click', () => {
-    form.selectAll('select').property('value', 'Any');
-    for (const f of FILTERS) selection[f.key] = 'Any';
-    update();
+  .on('click', () => applyPreset('all'));
+
+function applyPreset(name, scroll = false) {
+  const preset = PRESETS[name];
+  for (const f of FILTERS) selection[f.key] = preset.filters[f.key] ?? 'Any';
+  form.selectAll('select').property('value', function () {
+    return selection[this.name];
   });
+  activePreset = name;
+  update();
+  if (scroll) document.getElementById('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// preset chips at the top of the tool, and "See ..." buttons in the takeaways
+d3.selectAll('[data-preset]').on('click', function () {
+  const inTool = this.closest('#tool');
+  applyPreset(this.dataset.preset, !inTool);
+});
 
 // ---------- chart skeleton (drawn once, then updated) ----------
 const width = 640;
 const rowH = 46;
-const margin = { top: 8, right: 64, bottom: 28, left: 128 };
+const margin = { top: 22, right: 110, bottom: 28, left: 128 };
 const height = margin.top + margin.bottom + rowH * OUTCOMES.length;
 
 const svg = d3
@@ -126,6 +216,15 @@ ticks
   .attr('y1', (d) => y(d.key) - 5)
   .attr('y2', (d) => y(d.key) + y.bandwidth() + 5);
 
+// annotation on the first tick so readers know what the black line means
+ticks
+  .append('text')
+  .attr('class', 'tick-note')
+  .attr('x', x(overall.get('S')))
+  .attr('y', y('S') - 9)
+  .attr('text-anchor', 'middle')
+  .text(`all allegations: ${pct(overall.get('S'))}`);
+
 // ---------- tooltip ----------
 const tooltip = d3.select('#tooltip');
 
@@ -134,25 +233,36 @@ function showTooltip(event, d, n) {
     .attr('hidden', null)
     .html(
       `<strong>${d.label}</strong><br>
-       ${d3.format(',')(d.count)} of ${d3.format(',')(n)} similar allegations (${pct(d.share)})<br>
+       ${num(d.count)} of ${num(n)} similar allegations (${pct(d.share)})<br>
        <span class="muted">All allegations: ${pct(overall.get(d.key))}</span>`,
     )
     .style('left', `${event.clientX + 14}px`)
     .style('top', `${event.clientY + 14}px`);
 }
 
-// ---------- update everything when a dropdown changes ----------
+// ---------- update everything when the selection changes ----------
 function update() {
   const rows = data.filter((d) => FILTERS.every((f) => selection[f.key] === 'Any' || d[f.key] === selection[f.key]));
   const n = rows.length;
   const summary = summarize(rows);
   const small = n < MIN_N;
+  const isAll = FILTERS.every((f) => selection[f.key] === 'Any');
 
-  d3.select('#stat-n').text(d3.format(',')(n));
+  d3.select('#stat-n').text(num(n));
   d3.select('#stat-months').text(n ? `${d3.median(rows, (d) => d.months)} months` : '–');
   d3.select('#stat-sub').text(n ? pct(summary[0].share) : '–');
   d3.select('#warning').attr('hidden', small && n > 0 ? null : true);
   d3.select('.results').classed('is-small', small);
+
+  // highlight the active example chip
+  d3.selectAll('.chip').classed('is-active', function () {
+    return this.dataset.preset === activePreset;
+  });
+
+  // "what to notice" annotation
+  const [s, e, u] = summary.map((d) => d.share);
+  const note = activePreset && n ? PRESETS[activePreset].note({ s, e, u }) : customNote(summary, n);
+  d3.select('#callout-text').html(note);
 
   const t = svg.transition().duration(500).ease(d3.easeCubicInOut);
 
@@ -169,15 +279,31 @@ function update() {
     .transition(t)
     .attr('width', (d) => Math.max(0, x(d.share) - x(0)));
 
+  // value label + difference from all allegations, e.g. "13%  −12 pts"
   labels
     .selectAll('text')
     .data(summary, (d) => d.key)
-    .join('text')
+    .join((enter) => {
+      const text = enter.append('text').attr('dy', '0.35em');
+      text.append('tspan').attr('class', 'value');
+      text.append('tspan').attr('class', 'delta').attr('dx', 6);
+      return text;
+    })
     .attr('y', (d) => y(d.key) + y.bandwidth() / 2)
-    .attr('dy', '0.35em')
-    .text((d) => (n ? pct(d.share) : ''))
+    .call((text) => text.select('.value').text((d) => (n ? pct(d.share) : '')))
+    .call((text) =>
+      text
+        .select('.delta')
+        .text((d) => {
+          const diff = pts(d.share, overall.get(d.key));
+          if (!n || isAll || Math.abs(diff) < 2) return '';
+          return `${diff > 0 ? '+' : '−'}${Math.abs(diff)} pts`;
+        })
+        .classed('up', (d) => d.share > overall.get(d.key))
+        .classed('down', (d) => d.share < overall.get(d.key)),
+    )
     .transition(t)
     .attr('x', (d) => Math.max(x(d.share), x(overall.get(d.key))) + 8);
 }
 
-update();
+applyPreset('all');

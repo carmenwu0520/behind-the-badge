@@ -16,23 +16,59 @@
   </header>
 
   <main>
-    <section class="intro">
+    <!-- ================= HOOK ================= -->
+    <section class="hook" aria-label="Introduction">
+      <p class="hook-question">
+        Imagine you file a complaint against a New York City police officer.
+        <strong>What are the odds the city rules in your favor?</strong>
+      </p>
+      <div class="hook-stat">
+        <span class="hook-number">1 in 4</span>
+        <span class="hook-caption">
+          allegations end with the officer found at fault, even though every officer in this
+          data has had at least one complaint against them upheld.
+        </span>
+      </div>
+    </section>
+
+    <!-- ================= STORY: And, But, Therefore ================= -->
+    <section class="story" aria-label="Background">
       <p>
-        Every year, thousands of New Yorkers file complaints against NYPD officers with the
-        Civilian Complaint Review Board (CCRB). But what actually happens after a complaint is filed?
+        <span class="beat">And</span>
+        Since 1985, New Yorkers have been able to report police misconduct to the
+        <strong>Civilian Complaint Review Board (CCRB)</strong>, an independent city agency that
+        investigates each allegation and issues a ruling. In 2020, ProPublica published
+        <strong>33,358 of these allegations</strong> (about 12,000 complaints against 3,996 officers).
       </p>
       <p>
-        Using ProPublica's dataset of <strong>33,358 allegations</strong> from about 12,000 complaints
-        (1985–2020), we found that only <strong>about 1 in 4</strong> allegations is substantiated.
-        Almost half are closed as <em>unsubstantiated</em>, meaning the board could not find enough
-        evidence either way. Does the outcome change with the type of complaint and the people involved?
+        <span class="beat">But</span>
+        most complaints never get a clear answer. Nearly half end as <em>unsubstantiated</em>:
+        the board couldn't find enough evidence either way. And the odds aren't the same for everyone.
+        They depend far more on <em>what</em> you report than on <em>who</em> you are.
+      </p>
+      <p>
+        <span class="beat">Therefore</span>
+        instead of telling you one average, we let you build your own complaint and see how
+        thousands of similar real cases were decided. Start with an example, or choose your own details.
       </p>
     </section>
 
-    <section class="tool" aria-labelledby="tool-title">
+    <!-- ================= INTERACTIVE TOOL ================= -->
+    <section class="tool" id="tool" aria-labelledby="tool-title">
       <h2 id="tool-title">Build a hypothetical complaint</h2>
+
+      <div class="presets" role="group" aria-label="Example complaints">
+        <span class="presets-label">Try an example:</span>
+        <button type="button" class="chip" data-preset="force">Use of force</button>
+        <button type="button" class="chip" data-preset="authority">Abuse of authority</button>
+        <button type="button" class="chip" data-preset="warrant">During a warrant search</button>
+        <button type="button" class="chip" data-preset="lieutenant">Against a lieutenant</button>
+        <button type="button" class="chip" data-preset="black">Black complainant</button>
+        <button type="button" class="chip" data-preset="white">White complainant</button>
+      </div>
+
       <p class="hint">
-        Pick any combination below. Every option is optional: leave it on <em>Any</em> to include all cases.
+        Or pick any combination below. Every option is optional: leave it on <em>Any</em> to include all cases.
       </p>
 
       <form id="filters" class="filters"></form>
@@ -48,7 +84,7 @@
             <span class="stat-value" id="stat-months">–</span>
           </div>
           <div class="stat">
-            <span class="stat-label">Substantiated</span>
+            <span class="stat-label">Substantiated (officer at fault)</span>
             <span class="stat-value" id="stat-sub">–</span>
           </div>
         </div>
@@ -62,59 +98,121 @@
           <figcaption>
             How similar allegations were decided
             <span class="legend">
-              <span class="legend-bar"></span> your selection
+              <span class="legend-bar"></span> your complaint
               <span class="legend-tick"></span> all allegations
             </span>
           </figcaption>
           <div id="chart"></div>
         </figure>
 
+        <aside class="callout" aria-live="polite">
+          <span class="callout-label">What to notice</span>
+          <p id="callout-text"></p>
+        </aside>
+
         <dl class="definitions">
-          <div><dt>Substantiated</dt><dd>The board found the officer committed the misconduct.</dd></div>
-          <div><dt>Exonerated</dt><dd>The officer did what was alleged, but it was found to be lawful and proper.</dd></div>
+          <div><dt>Substantiated</dt><dd>The board found the officer committed the misconduct and it broke NYPD rules.</dd></div>
+          <div><dt>Exonerated</dt><dd>The officer did what was alleged, but the board ruled it was lawful and proper.</dd></div>
           <div><dt>Unsubstantiated</dt><dd>There was not enough evidence to decide either way.</dd></div>
         </dl>
       </div>
     </section>
 
-    <section class="writeup" aria-labelledby="writeup-title">
-      <h2 id="writeup-title">Write-up</h2>
+    <!-- ================= TAKEAWAYS ================= -->
+    <section class="takeaways" aria-labelledby="takeaways-title">
+      <h2 id="takeaways-title">What we found</h2>
 
-      <h3>What have we done so far?</h3>
-      <p>
-        So far, we chose ProPublica's NYPD civilian complaints dataset (about 33,000 allegations from 1985–2020)
-        and made six static charts in a Python notebook to explore it.
-        These covered misconduct types, resolution times by complainant–officer ethnicity and gender,
-        findings by officer rank, and outcomes by the reason for police contact.
-        Based on what we found, we decided on our main feature: readers build a hypothetical complaint
-        and see how similar past cases turned out.
-        We then built this first D3 version of the tool, where seven dropdowns (misconduct type, reason for contact,
-        complainant and officer ethnicity and gender, and officer rank) filter the data and update a bar chart of outcomes,
-        compared against all allegations.
-        The page also shows how many cases each result is based on and the median time to close, and it is
-        published on GitHub Pages.
-      </p>
+      <div class="cards">
+        <article class="card">
+          <h3>What you report matters more than who you are</h3>
+          <p>
+            About <strong>30%</strong> of abuse-of-authority allegations are substantiated, but only
+            <strong>13%</strong> of use-of-force allegations are. Changing the complainant's race barely
+            moves the bars: substantiation stays between <strong>24% and 29%</strong> for every group.
+          </p>
+          <button type="button" class="link-button" data-preset="force">See force complaints →</button>
+        </article>
 
-      <h3>What will be the most challenging part to design, and why?</h3>
-      <p>
-        The hardest design problem is small sample sizes: when readers combine several filters, the number of
-        matching cases can drop to just a few, and the percentages become misleading.
-        Right now we only show a warning below 30 cases, but we want a clearer way to show that uncertainty in the
-        chart itself without cluttering it.
-        Another challenge is wording, because outcomes like "unsubstantiated" and "exonerated" have specific meanings
-        that many readers misunderstand, so our annotations need to explain them in plain language.
-        We also still need to design the story around the tool (a hook, guided examples, and takeaways) and possibly
-        a flow chart of how a complaint moves through the system.
-        Finally, this is a sensitive topic, so we want the design to stay neutral and not suggest conclusions
-        the data can't support.
+        <article class="card">
+          <h3>Force is often confirmed, then excused</h3>
+          <p>
+            <strong>46%</strong> of force allegations end as <em>exonerated</em>: the board agrees the officer
+            used the force, but rules it was within the rules. The same pattern appears when police are
+            <strong>executing a warrant</strong>, where only 14% of allegations are substantiated.
+          </p>
+          <button type="button" class="link-button" data-preset="warrant">See warrant searches →</button>
+        </article>
+
+        <article class="card">
+          <h3>Higher rank, lower odds</h3>
+          <p>
+            Allegations against police officers are substantiated <strong>26%</strong> of the time,
+            sergeants <strong>23%</strong>, detectives <strong>21%</strong>, and lieutenants
+            <strong>19%</strong>. Up the chain of command, the board is less and less likely to find the officer at fault.
+          </p>
+          <button type="button" class="link-button" data-preset="lieutenant">See lieutenants →</button>
+        </article>
+
+        <article class="card">
+          <h3>Most people never get an answer</h3>
+          <p>
+            Across all 33,358 allegations, <strong>46%</strong> are unsubstantiated. For almost half of the
+            people who come forward, the system never decides who was right, and the typical case takes
+            about <strong>10 months</strong> to close.
+          </p>
+          <button type="button" class="link-button" data-preset="all">See all allegations →</button>
+        </article>
+      </div>
+
+      <p class="bottom-line">
+        <strong>The bottom line:</strong> a complaint's outcome is shaped less by who files it and more by
+        what kind of misconduct it describes and who it is against. Complaints about the most serious
+        conduct, physical force, are the least likely to be upheld.
       </p>
+    </section>
+
+    <!-- ================= VIDEO ================= -->
+    <section class="video" id="video" aria-labelledby="video-title">
+      <h2 id="video-title">Watch the 2-minute walkthrough</h2>
+      <div class="video-frame">
+        <iframe src="https://www.youtube-nocookie.com/embed/IewjDtmUh9U" title="Behind the Badge video walkthrough"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen></iframe>
+      </div>
+      <p class="video-link">Can't see the video? <a href="https://www.youtube.com/watch?v=IewjDtmUh9U" target="_blank" rel="noopener">Watch it on YouTube</a>.</p>
+    </section>
+
+    <!-- ================= ABOUT THE DATA ================= -->
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">About the data</h2>
+      <ul>
+        <li>
+          <strong>Who is included:</strong> ProPublica received closed CCRB cases for every officer still on
+          the force in June 2020 who had <em>at least one</em> substantiated allegation. Officers who were never
+          found at fault, and officers who had left the NYPD, are not in the data. Because of this,
+          the substantiation rates here are likely <em>higher</em> than for all complaints.
+        </li>
+        <li>
+          <strong>What is excluded:</strong> allegations the CCRB ruled did not happen ("unfounded") were removed
+          by ProPublica, so every allegation here ends as substantiated, exonerated, or unsubstantiated.
+        </li>
+        <li>
+          <strong>Correlation, not cause:</strong> differences between groups can come from many things
+          (the kind of incident, available evidence, era). The tool shows how similar cases were decided,
+          not why.
+        </li>
+        <li>
+          <strong>How we grouped it:</strong> 53 original contact reasons were grouped into 7, and Captain and
+          higher ranks were grouped as "Captain or above." Each row is one allegation against one officer.
+        </li>
+      </ul>
     </section>
   </main>
 
   <footer>
     Data: <a href="https://www.propublica.org/datastore/dataset/civilian-complaints-against-new-york-city-police-officers"
-    target="_blank">ProPublica, Civilian Complaints Against New York City Police Officers</a>
-    (CCRB records of closed allegations, 1985–2020). Each row is one allegation against one officer.
+    target="_blank" rel="noopener">ProPublica, Civilian Complaints Against New York City Police Officers</a>
+    (CCRB records of closed allegations, 1985–2020). Built with D3.js for DSC 209R, Fall 2026.
   </footer>
 
   <div id="tooltip" class="tooltip" hidden></div>
